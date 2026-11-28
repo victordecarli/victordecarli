@@ -24,10 +24,6 @@ const LANG_COLORS = { Rust: "#DEA584", PowerShell: "#012456", Python: "#3572A5",
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const rng = (seed) => () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-const shade = (hex, f) => {
-  const n = parseInt(hex.slice(1), 16);
-  return "#" + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f).toString(16).padStart(2, "0")).join("");
-};
 
 // Texto com trechos coloridos. parts: string | [texto, { c, hl, b }]
 // Cada trecho é um <text> com textLength fixo: a geometria fica igual em qualquer fonte
@@ -140,49 +136,72 @@ function streaks(weeks) {
 }
 
 // ---------- seções ----------
-// Geometria medida na bandeira de referência, em unidades do raio do círculo azul
-// (u à direita, v para baixo, origem no centro do círculo).
-const FLAG = { cols: 40, rows: 28, step: 10, size: 8, R: 7 };
-// Faixa "Ordem e Progresso": arco convexo para cima, centro abaixo e à esquerda do círculo.
-const BAND = { u: -0.429, v: 1.688, r: 2.123 };
-// 27 estrelas; true = estrela pequena (pintada mais fraca, para não virar mancha branca).
-const STARS = [[0.30, -0.47], [-0.84, -0.18, 1], [0.25, -0.07, 1], [-0.36, 0.02], [0.01, 0.11], [-0.63, 0.16, 1], [-0.75, 0.23],
-  [-0.11, 0.23, 1], [0.11, 0.22, 1], [-0.04, 0.31, 1], [-0.54, 0.32], [-0.86, 0.33], [-0.55, 0.42, 1], [0.01, 0.42], [-0.40, 0.53],
-  [0.24, 0.53, 1], [0.39, 0.56, 1], [0.52, 0.53, 1], [0.61, 0.55, 1], [0.68, 0.50], [0.72, 0.31, 1], [0.84, 0.32, 1],
-  [0.77, 0.42, 1], [0.31, 0.66, 1], [0.52, 0.62], [0.52, 0.74, 1], [0.01, 0.78, 1]];
+// Bandeira ponto a ponto, amostrada de uma bandeira em matriz de pontos (60×42, proporção 10:7).
+// G verde · Y amarelo · B azul · W faixa "Ordem e Progresso" · S estrela
+const FLAG_MAP = [
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGYYGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGYYYYGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGYYYYYYYYGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGYYYYYYYYYYGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGYYYYYYYYYYYYYYGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGYYYYYYBBBBBBYYYYYYGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGYYYYYBBBBBBBBBBYYYYYGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGYYYYYBBBBBBBBBBBBBBYYYYYGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGYYYYYBBBBBBBBBBBBBBBBYYYYYGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGYYYYYYBBBBBBBBBBBBBBBBBBYYYYYYGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGYYYYYYYBBBBBBBBBBBBBBBBBBYYYYYYYGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGYYYYYYYYBWWWWWWWBBBBBBBBBBBBYYYYYYYYGGGGGGGGGGGG",
+  "GGGGGGGGGGYYYYYYYYYYWWWWWWWWWWWWSBBBBBBBYYYYYYYYYYGGGGGGGGGG",
+  "GGGGGGGGGYYYYYYYYYYYWBBBBBBWWWWWWWWBBBBBYYYYYYYYYYYGGGGGGGGG",
+  "GGGGGGGYYYYYYYYYYYYBBSBBBBBBBBBWWWWWWBBBBYYYYYYYYYYYYGGGGGGG",
+  "GGGGGYYYYYYYYYYYYYYBBBBBBBBBBBBBSBWWWWBBBYYYYYYYYYYYYYYGGGGG",
+  "GGGGGYYYYYYYYYYYYYYBBBBBBSBBBBBBBBBBWWWWBYYYYYYYYYYYYYYGGGGG",
+  "GGGGGGGYYYYYYYYYYYYBBBBSBBBBBSBBBBBBBWWWWYYYYYYYYYYYYGGGGGGG",
+  "GGGGGGGGGYYYYYYYYYYYBBSBBBBBSBBSBBBBBBBWYYYYYYYYYYYGGGGGGGGG",
+  "GGGGGGGGGGYYYYYYYYYYBSBBSBBBBSBBBBBBBSSBYYYYYYYYYYGGGGGGGGGG",
+  "GGGGGGGGGGGGYYYYYYYYBBBSBBBBBSBBBBBBBSBBYYYYYYYYGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGYYYYYYYBBBBSBBBBBSBBSBSBBYYYYYYYGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGYYYYYYBBBBBBBBBBBBSBSBBBYYYYYYGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGYYYYYBBBBBBBBBBSBSBBBYYYYYGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGYYYYYBBBBBBSBBBBSBBYYYYYGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGYYYYYBBBBBBBBBBYYYYYGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGYYYYYYBBBBBBYYYYYYGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGYYYYYYYYYYYYYYGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGYYYYYYYYYYGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGYYYYYYYYGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGYYYYGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGYYGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+];
+const FLAG = { cols: 60, rows: 42, step: 7, size: 5.5 };
 function flag(t, x, y) {
-  const { cols, rows, step, size, R } = FLAG, r = rng(17), cx = (cols - 1) / 2, cy = (rows - 1) / 2;
-  // Losango oficial: margem de 1,7 em uma bandeira de 20×14 unidades
-  const hw = ((20 - 2 * 1.7) / 2 / 20) * cols, hh = ((14 - 2 * 1.7) / 2 / 14) * rows;
-  const stars = new Map();
-  for (const [u, v, small] of STARS) {
-    const k = `${Math.round(cx + u * R)}-${Math.round(cy + v * R)}`;
-    if (!stars.has(k) || !small) stars.set(k, small ? "small" : "big");
-  }
+  const { cols, step, size } = FLAG, r = rng(17);
+  const colors = { Y: t.y, B: t.b, W: t.band, S: t.star };
   let out = "";
   for (let c = 0; c < cols; c++) {
     let cells = "";
-    for (let row = 0; row < rows; row++) {
-      const u = (c - cx) / R, v = (row - cy) / R;
-      const inYellow = Math.abs(c - cx) / hw + Math.abs(row - cy) / hh <= 1;
-      const inBlue = Math.hypot(u, v) <= 1;
-      const band = inBlue && Math.abs(Math.hypot(u - BAND.u, v - BAND.v) - BAND.r) * R < 0.55;
-      const star = stars.get(`${c}-${row}`);
-      let col;
-      if (band) col = t.band;
-      else if (inBlue) col = star === "big" ? t.star : star === "small" ? shade(t.b, 0.62) : shade(t.b, (r() - 0.5) * 0.25);
-      else if (inYellow) col = shade(t.y, -(r() * 0.14));
-      else col = t.lv[r() < 0.55 ? 4 : 3];
-      const outline = t.paper && col === "#FFFFFF" ? ' stroke="#9AA59C" stroke-width="1"' : "";
-      cells += `<rect x="${x + c * step}" y="${y + row * step}" width="${size}" height="${size}" rx="2" fill="${col}"${outline}/>`;
-    }
-    out += `<g style="animation:wave 3.2s ease-in-out ${(c * 0.07).toFixed(2)}s infinite">${cells}</g>`;
+    FLAG_MAP.forEach((line, row) => {
+      const k = line[c];
+      const col = colors[k] ?? t.lv[r() < 0.55 ? 4 : 3];
+      const outline = t.paper && (k === "W" || k === "S") ? ' stroke="#9AA59C" stroke-width=".8"' : "";
+      cells += `<rect x="${x + c * step}" y="${y + row * step}" width="${size}" height="${size}" rx="1.5" fill="${col}"${outline}/>`;
+    });
+    out += `<g style="animation:wave 3.2s ease-in-out ${(c * 0.05).toFixed(2)}s infinite">${cells}</g>`;
   }
   return `<style>@keyframes wave{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(-2px);opacity:.8}}</style>${out}`;
 }
 
 function header(t, d) {
-  const W = 900, H = 372, x0 = X0(t), y0 = 36, rx = x0 + 428;
+  const W = 900, H = 36 + 24 + FLAG.rows * FLAG.step + 36, x0 = X0(t), y0 = 36, rx = x0 + FLAG.cols * FLAG.step + 32;
   const date = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "short", year: "numeric", timeZone: "America/Sao_Paulo" })
     .format(new Date()).replace(/\./g, "").replace(/,/g, "").replace(/ de /g, " ");
   let chips = "", cx = rx;
