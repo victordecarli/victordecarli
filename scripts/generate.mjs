@@ -23,7 +23,6 @@ const LANG_COLORS = { Rust: "#DEA584", PowerShell: "#012456", Python: "#3572A5",
   PLpgSQL: "#336790", JavaScript: "#F1E05A", Java: "#B07219", Kotlin: "#A97BFF", Swift: "#F05138", Go: "#00ADD8", "C++": "#F34B7D", Nix: "#7E7EFF", Other: "#8B949E" };
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const rng = (seed) => () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
 
 // Texto com trechos coloridos. parts: string | [texto, { c, hl, b }]
 // Cada trecho é um <text> com textLength fixo: a geometria fica igual em qualquer fonte
@@ -136,48 +135,73 @@ function streaks(weeks) {
 }
 
 // ---------- seções ----------
-// Bandeira pela construção oficial (Lei 5.700): retângulo de 20×14 módulos, losango a 1,7 da borda,
-// círculo de raio 3,5 no centro e faixa entre os arcos de raio 8 e 8,5 com centro em (8, 14),
-// 2 módulos à esquerda do meio da borda de baixo. Desenhada numa grade de 60×42 pontos.
-const FLAG = { cols: 60, rows: 42, step: 7, size: 5.5 };
-// As 27 estrelas em raios do círculo (u para a direita, v para baixo), medidas numa referência.
-// A primeira é a Spica (Distrito Federal), a única acima da faixa.
-const STARS = [[0.27, -0.39], [-0.79, -0.15], [0.21, -0.07], [-0.41, 0.02], [-0.65, 0.16], [-0.02, 0.16], [0.12, 0.21],
-  [-0.75, 0.24], [-0.17, 0.26], [-0.84, 0.31], [-0.07, 0.31], [-0.55, 0.31], [0.70, 0.33], [0.79, 0.36], [-0.02, 0.42],
-  [0.75, 0.45], [-0.60, 0.45], [0.65, 0.50], [-0.46, 0.52], [0.17, 0.54], [0.46, 0.54], [0.36, 0.59], [0.56, 0.59],
-  [0.27, 0.69], [0.46, 0.69], [0.46, 0.79], [-0.02, 0.79]];
-const FLAG_MAP = (() => {
-  const { cols, rows } = FLAG, k = 20 / cols;
-  const stars = new Set(STARS.map(([u, v]) => `${Math.floor((10 + u * 3.5) / k)}-${Math.floor((7 + v * 3.5) / k)}`));
-  return Array.from({ length: rows }, (_, row) => Array.from({ length: cols }, (_, c) => {
-    const X = (c + 0.5) * k, Y = (row + 0.5) * k;
-    if (Math.hypot(X - 10, Y - 7) <= 3.5) {
-      const d = Math.hypot(X - 8, Y - 14);
-      if (d >= 8 - 0.12 && d <= 8.5 + 0.12) return "W"; // inclui células que a faixa cobre em parte
-      return stars.has(`${c}-${row}`) ? "S" : "B";
-    }
-    return Math.abs(X - 10) / 8.3 + Math.abs(Y - 7) / 5.3 <= 1 ? "Y" : "G";
-  }).join(""));
-})();
+// Bandeira em pixel art 80×56 pela construção oficial (Lei 5.700), em módulos M de uma bandeira
+// 20×14: losango a 1,7 M da borda, círculo de raio 3,5 M no centro e faixa entre os arcos de raio
+// 8 M e 8,5 M com centro em (8, 14). O verde é um bloco inteiro e parado; só o emblema é pixelado
+// e ondula por cima dele.
+const FLAG = { w: 420, h: 294, cols: 80, rows: 56 };
+const FLAG_COLORS = { green: "#009C3B", yellow: "#FEDF00", blue: "#002776", white: "#FFFFFF" };
+// As 27 estrelas em raios do círculo (u para a direita, v para baixo) e o tamanho em M,
+// medidos numa referência. A primeira é a Spica (Distrito Federal), a única acima da faixa.
+const STARS = [[0.27, -0.39, 0.15], [-0.79, -0.15, 0.15], [0.21, -0.07, 0.05], [-0.41, 0.02, 0.07], [-0.65, 0.16, 0.07],
+  [-0.02, 0.16, 0.1], [0.12, 0.21, 0.1], [-0.75, 0.24, 0.15], [-0.17, 0.26, 0.1], [-0.84, 0.31, 0.07], [-0.07, 0.31, 0.07],
+  [-0.55, 0.31, 0.07], [0.70, 0.33, 0.15], [0.79, 0.36, 0.07], [-0.02, 0.42, 0.15], [0.75, 0.45, 0.1], [-0.60, 0.45, 0.07],
+  [0.65, 0.50, 0.1], [-0.46, 0.52, 0.15], [0.17, 0.54, 0.1], [0.46, 0.54, 0.1], [0.36, 0.59, 0.1], [0.56, 0.59, 0.125],
+  [0.27, 0.69, 0.1], [0.46, 0.69, 0.1], [0.46, 0.79, 0.1], [-0.02, 0.79, 0.1]];
+
 function flag(t, x, y) {
-  const { cols, step, size } = FLAG, r = rng(17);
-  const colors = { Y: t.y, B: t.b, W: t.band, S: t.star };
-  let out = "";
+  const { w, h, cols, rows } = FLAG, ps = w / cols, M = cols / 20; // pixels por módulo
+  const inDisk = (c, r) => Math.hypot((c + 0.5) / M - 10, (r + 0.5) / M - 7) <= 3.5;
+  // Cor de cada pixel pela maioria de 3×3 amostras da geometria oficial
+  const grid = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => {
+    const n = {};
+    for (const a of [0.2, 0.5, 0.8]) for (const b of [0.2, 0.5, 0.8]) {
+      const X = (c + a) / M, Y = (r + b) / M;
+      const k = Math.hypot(X - 10, Y - 7) <= 3.5 ? "blue" : Math.abs(X - 10) / 8.3 + Math.abs(Y - 7) / 5.3 <= 1 ? "yellow" : "green";
+      n[k] = (n[k] ?? 0) + 1;
+    }
+    return Object.entries(n).sort((p, q) => q[1] - p[1])[0][0];
+  }));
+  // Faixa: 2 px por coluna (0,5 M), a partir da borda de cima oficial (arco de raio 8,5 M em torno de (8, 14))
+  const band = grid.map((line) => line.map(() => false));
   for (let c = 0; c < cols; c++) {
-    let cells = "";
-    FLAG_MAP.forEach((line, row) => {
-      const k = line[c];
-      const col = colors[k] ?? t.lv[r() < 0.55 ? 4 : 3];
-      const outline = t.paper && (k === "W" || k === "S") ? ' stroke="#9AA59C" stroke-width=".8"' : "";
-      cells += `<rect x="${x + c * step}" y="${y + row * step}" width="${size}" height="${size}" rx="1.5" fill="${col}"${outline}/>`;
-    });
-    out += `<g style="animation:wave 3.2s ease-in-out ${(c * 0.05).toFixed(2)}s infinite">${cells}</g>`;
+    const X = (c + 0.5) / M, dy = 8.5 ** 2 - (X - 8) ** 2;
+    if (dy < 0) continue;
+    const top = Math.round((14 - Math.sqrt(dy)) * M);
+    for (const r of [top, top + 1]) if (r >= 0 && r < rows && inDisk(c, r)) { grid[r][c] = "white"; band[r][c] = true; }
   }
-  return `<style>@keyframes wave{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(-2px);opacity:.8}}</style>${out}`;
+  // Estrelas: as de primeira grandeza viram cruz de 5 px se não houver outra estrela a até
+  // 2 px nem a faixa encostada (senão viram mancha); as demais, 1 px.
+  const pos = STARS.map(([u, v, r]) => [Math.floor((10 + u * 3.5) * M), Math.floor((7 + v * 3.5) * M), r]);
+  const nearBand = (c, row) => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => band[row + b]?.[c + a]));
+  const cross = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (const [c, row, r] of pos) {
+    const crowded = pos.some(([c2, r2]) => (c2 !== c || r2 !== row) && Math.abs(c2 - c) <= 2 && Math.abs(r2 - row) <= 2);
+    const pts = r >= 0.15 && !crowded && !cross.some(([dx, dy]) => nearBand(c + dx, row + dy)) ? cross : [[0, 0]];
+    for (const [dx, dy] of pts) if (grid[row + dy]?.[c + dx] === "blue") grid[row + dy][c + dx] = "white";
+  }
+  let body = "";
+  for (let c = 0; c < cols; c++) {
+    let col = "";
+    // agrupa pixels iguais em sequência vertical num só retângulo; o verde fica no bloco de fundo
+    for (let r = 0; r < rows; ) {
+      let e = r;
+      while (e + 1 < rows && grid[e + 1][c] === grid[r][c]) e++;
+      if (grid[r][c] !== "green")
+        col += `<rect x="${(c * ps).toFixed(2)}" y="${(r * ps).toFixed(2)}" width="${ps.toFixed(2)}" height="${((e - r + 1) * ps).toFixed(2)}" fill="${FLAG_COLORS[grid[r][c]]}"/>`;
+      r = e + 1;
+    }
+    // delay negativo: todas as colunas já começam em movimento
+    if (col) body += `<g style="animation:onda 2.4s steps(1,end) ${(-2.4 + c * 0.1).toFixed(2)}s infinite">${col}</g>`;
+  }
+  return `<style>
+    @keyframes onda{0%{transform:translateY(0)}25%{transform:translateY(-${ps.toFixed(2)}px)}50%{transform:translateY(0)}75%{transform:translateY(${ps.toFixed(2)}px)}}
+    </style>
+    <g transform="translate(${x} ${y})" shape-rendering="crispEdges"><rect width="${w}" height="${h}" fill="${FLAG_COLORS.green}"/>${body}</g>`;
 }
 
 function header(t, d) {
-  const W = 900, H = 36 + 24 + FLAG.rows * FLAG.step + 36, x0 = X0(t), y0 = 36, rx = x0 + FLAG.cols * FLAG.step + 32;
+  const W = 900, H = 36 + 24 + FLAG.h + 36, x0 = X0(t), y0 = 36, rx = x0 + FLAG.w + 32;
   const date = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "short", year: "numeric", timeZone: "America/Sao_Paulo" })
     .format(new Date()).replace(/\./g, "").replace(/,/g, "").replace(/ de /g, " ");
   let chips = "", cx = rx;
@@ -187,7 +211,7 @@ function header(t, d) {
     cx += w + 6;
   }
   const body = `${flag(t, x0, y0 + 24)}
-    ${text(t, x0 + (FLAG.cols * FLAG.step) / 2, y0 + 24 + FLAG.rows * FLAG.step + 18, [[`bandeira.svg · ${FLAG.cols}×${FLAG.rows} · pt-BR`, { c: "dim" }]], { size: 12, anchor: "middle" })}
+    ${text(t, x0 + FLAG.w / 2, y0 + 24 + FLAG.h + 18, [[`bandeira.png: PNG image data, ${FLAG.cols} x ${FLAG.rows}, 8-bit colormap`, { c: "dim" }]], { size: 12, anchor: "middle" })}
     ${text(t, rx, y0 + 44, [[`Last login: ${date} from Brasil`, { c: "dim" }]])}
     ${text(t, rx, y0 + 66, [["$ ", { c: "g" }], "ssh visitante@victordecarli ", ["... ", { c: "dim" }], ["conectado", { c: "g" }]])}
     ${text(t, rx, y0 + 134, "victor", { size: 52, weight: 800 })}
