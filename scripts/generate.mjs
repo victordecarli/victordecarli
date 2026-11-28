@@ -140,20 +140,37 @@ function streaks(weeks) {
 }
 
 // ---------- seções ----------
+// Geometria medida na bandeira de referência, em unidades do raio do círculo azul
+// (u à direita, v para baixo, origem no centro do círculo).
+const FLAG = { cols: 40, rows: 28, step: 10, size: 8, R: 7 };
+// Faixa "Ordem e Progresso": arco convexo para cima, centro abaixo e à esquerda do círculo.
+const BAND = { u: -0.429, v: 1.688, r: 2.123 };
+// 27 estrelas; true = estrela pequena (pintada mais fraca, para não virar mancha branca).
+const STARS = [[0.30, -0.47], [-0.84, -0.18, 1], [0.25, -0.07, 1], [-0.36, 0.02], [0.01, 0.11], [-0.63, 0.16, 1], [-0.75, 0.23],
+  [-0.11, 0.23, 1], [0.11, 0.22, 1], [-0.04, 0.31, 1], [-0.54, 0.32], [-0.86, 0.33], [-0.55, 0.42, 1], [0.01, 0.42], [-0.40, 0.53],
+  [0.24, 0.53, 1], [0.39, 0.56, 1], [0.52, 0.53, 1], [0.61, 0.55, 1], [0.68, 0.50], [0.72, 0.31, 1], [0.84, 0.32, 1],
+  [0.77, 0.42, 1], [0.31, 0.66, 1], [0.52, 0.62], [0.52, 0.74, 1], [0.01, 0.78, 1]];
 function flag(t, x, y) {
-  const cols = 30, rows = 21, step = 13, size = 11, r = rng(17), cx = 14.5, cy = 10;
-  const stars = new Set(["13-12", "16-11", "15-13", "12-10", "17-13", "14-14", "18-11"]);
+  const { cols, rows, step, size, R } = FLAG, r = rng(17), cx = (cols - 1) / 2, cy = (rows - 1) / 2;
+  // Losango oficial: margem de 1,7 em uma bandeira de 20×14 unidades
+  const hw = ((20 - 2 * 1.7) / 2 / 20) * cols, hh = ((14 - 2 * 1.7) / 2 / 14) * rows;
+  const stars = new Map();
+  for (const [u, v, small] of STARS) {
+    const k = `${Math.round(cx + u * R)}-${Math.round(cy + v * R)}`;
+    if (!stars.has(k) || !small) stars.set(k, small ? "small" : "big");
+  }
   let out = "";
   for (let c = 0; c < cols; c++) {
     let cells = "";
     for (let row = 0; row < rows; row++) {
-      const dx = (c - cx) / 13.2, dy = (row - cy) / 8.6;
-      const inYellow = Math.abs(dx) + Math.abs(dy) <= 1;
-      const inBlue = Math.hypot((c - cx) / 5.4, (row - cy) / 5.4) <= 1;
-      const band = inBlue && Math.abs(Math.hypot(c - cx + 1.5, row - cy + 9) - 8.6) < 0.62;
+      const u = (c - cx) / R, v = (row - cy) / R;
+      const inYellow = Math.abs(c - cx) / hw + Math.abs(row - cy) / hh <= 1;
+      const inBlue = Math.hypot(u, v) <= 1;
+      const band = inBlue && Math.abs(Math.hypot(u - BAND.u, v - BAND.v) - BAND.r) * R < 0.55;
+      const star = stars.get(`${c}-${row}`);
       let col;
       if (band) col = t.band;
-      else if (inBlue) col = stars.has(`${c}-${row}`) ? t.star : shade(t.b, (r() - 0.5) * 0.25);
+      else if (inBlue) col = star === "big" ? t.star : star === "small" ? shade(t.b, 0.62) : shade(t.b, (r() - 0.5) * 0.25);
       else if (inYellow) col = shade(t.y, -(r() * 0.14));
       else col = t.lv[r() < 0.55 ? 4 : 3];
       const outline = t.paper && col === "#FFFFFF" ? ' stroke="#9AA59C" stroke-width="1"' : "";
@@ -175,7 +192,7 @@ function header(t, d) {
     cx += w + 6;
   }
   const body = `${flag(t, x0, y0 + 24)}
-    ${text(t, x0 + 194, y0 + 24 + 21 * 13 + 18, [["bandeira.svg · 30×21 · pt-BR", { c: "dim" }]], { size: 12, anchor: "middle" })}
+    ${text(t, x0 + (FLAG.cols * FLAG.step) / 2, y0 + 24 + FLAG.rows * FLAG.step + 18, [[`bandeira.svg · ${FLAG.cols}×${FLAG.rows} · pt-BR`, { c: "dim" }]], { size: 12, anchor: "middle" })}
     ${text(t, rx, y0 + 44, [[`Last login: ${date} from Brasil`, { c: "dim" }]])}
     ${text(t, rx, y0 + 66, [["$ ", { c: "g" }], "ssh visitante@victordecarli ", ["... ", { c: "dim" }], ["conectado", { c: "g" }]])}
     ${text(t, rx, y0 + 134, "victor", { size: 52, weight: 800 })}
