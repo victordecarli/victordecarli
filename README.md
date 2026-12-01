@@ -32,18 +32,7 @@
 ### `~/recent-projects` <sub>4 · $ ls ~/projects</sub>
 
 <!-- projetos:start -->
-<p align="center">
-  <a href="https://github.com/victordecarli/Vice-clean-NVIDIA"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-1-dark.svg"><img alt="Vice-clean-NVIDIA" src="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-1-light.svg" width="49%"></picture></a>
-  <a href="https://github.com/victordecarli/Fitapp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-2-dark.svg"><img alt="Fitapp" src="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-2-light.svg" width="49%"></picture></a>
-</p>
-<p align="center">
-  <a href="https://github.com/victordecarli/portfolio"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-3-dark.svg"><img alt="portfolio" src="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-3-light.svg" width="49%"></picture></a>
-  <a href="https://github.com/victordecarli/Tamagotchi-java"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-4-dark.svg"><img alt="Tamagotchi-java" src="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-4-light.svg" width="49%"></picture></a>
-</p>
-<p align="center">
-  <a href="https://github.com/victordecarli/project-init-script"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-5-dark.svg"><img alt="project-init-script" src="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-5-light.svg" width="49%"></picture></a>
-  <a href="https://github.com/victordecarli/dashboardpedidos"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-6-dark.svg"><img alt="dashboardpedidos" src="https://raw.githubusercontent.com/victordecarli/victordecarli/output/projeto-6-light.svg" width="49%"></picture></a>
-</p>
+
 <!-- projetos:end -->
 
 ### `~/atividade` <sub>5 · $ gh stats</sub>
